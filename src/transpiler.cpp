@@ -190,6 +190,9 @@ unique_ptr<ASTNode> generate_ast(string_view program,
         case ',':
             parent_node->add_child(std::make_unique<ASTNode>(AST::Input{}));
             break;
+        case '0':
+            parent_node->add_child(std::make_unique<ASTNode>(AST::Zero{}));
+            break;
         default:
             std::cerr << "Undefined symbol: '" << instruction << "'"
                       << std::endl;
