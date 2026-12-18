@@ -1,7 +1,13 @@
 #include "interpreter.hpp"
 #include "transpiler.hpp"
+#include <exception>
 #include <fstream>
 #include <iostream>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_set>
+#include <vector>
 
 using std::cout;
 using namespace BrainFK;
@@ -61,14 +67,18 @@ FLAGS:
                 return 0;
             } else if (arg == "--version") {
                 cout << "brainfk-engine v" << VERSION << '\n';
+                return 0;
             } else if (arg == "--optimize") {
                 flags.insert(Flag::Optimize);
             } else if (arg == "--output") {
-                output = args[i + 1];
+                if (i + 1 >= args.size()) {
+                    std::cerr << "ERROR: --output requires a file name.\n";
+                    return 1;
+                }
+                output = args[++i];
                 flags.insert(Flag::Output);
-                i++;
             } else {
-                std::cerr << "ERROR: " << arg << "' is not a valid flag.\n";
+                std::cerr << "ERROR: '" << arg << "' is not a valid flag.\n";
                 return 1;
             }
             continue;
@@ -86,13 +96,20 @@ FLAGS:
                 std::cerr << "ERROR: '" << arg << "' is not a valid mode.\n";
                 return 1;
             }
+            continue; // The mode is not the file name
         }
-        if (i == args.size() - 1) {
-            filename = args.back();
+        if (!filename.empty()) {
+            std::cerr << "ERROR: Unexpected extra argument '" << arg << "'.\n";
+            return 1;
         }
+        filename = arg;
     }
     if (mode == static_cast<Mode>(-1)) {
         std::cerr << "ERROR: Mode not set!\n";
+        return 1;
+    }
+    if (filename.empty()) {
+        std::cerr << "ERROR: No input file given!\n";
         return 1;
     }
     if (flags.contains(Flag::Output) && mode == Mode::Interpret) {
@@ -100,9 +117,7 @@ FLAGS:
         return 1;
     }
 
-    bool optimized{flags.contains(Flag::Optimize)};
     std::ifstream program_file(filename);
-    std::string line;
 
     std::string program;
 
@@ -117,25 +132,34 @@ FLAGS:
             program.push_back(ch);
         }
     }
-    uint64_t before{static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::microseconds>(
-            std::chrono::system_clock::now().time_since_epoch())
-            .count())};
-    switch (mode) {
-    case Mode::Interpret:
-        interpret(program, flags);
-        break;
-    case Mode::Transpile:
-        transpile(program, flags);
-        break;
-    case Mode::Compile:
-        // TBA
-        break;
+    try {
+        switch (mode) {
+        case Mode::Interpret:
+            interpret(program, flags);
+            break;
+        case Mode::Transpile: {
+            const std::string c_source{transpile(program, flags)};
+            if (output) {
+                std::ofstream output_file(*output);
+                if (!output_file.is_open()) {
+                    std::cerr << "Error opening '" << *output
+                              << "' for writing\n";
+                    return 1;
+                }
+                output_file << c_source << '\n';
+            } else {
+                cout << c_source << '\n';
+            }
+            break;
+        }
+        case Mode::Compile:
+            // TBA
+            std::cerr << "ERROR: compile mode is not implemented yet.\n";
+            return 1;
+        }
+    } catch (const std::exception &error) {
+        std::cerr << "ERROR: " << error.what() << '\n';
+        return 1;
     }
-    uint64_t now{static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::microseconds>(
-            std::chrono::system_clock::now().time_since_epoch())
-            .count())};
-    std::cerr << "Time elapsed: " << now - before << " µs\n";
     return 0;
 }

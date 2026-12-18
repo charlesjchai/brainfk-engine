@@ -1,6 +1,11 @@
 #include "interpreter.hpp"
+#include <array>
+#include <cstdint>
 #include <iostream>
 #include <stack>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
 using namespace BrainFK;
 using std::size_t;
 using std::string;
@@ -18,11 +23,17 @@ std::unordered_map<size_t, size_t> build_loop_table(string_view program) {
         if (instruction == '[') {
             loop_stack.push(ii);
         } else if (instruction == ']') {
+            if (loop_stack.empty()) {
+                throw std::runtime_error("Unmatched ']'");
+            }
             size_t loop_start_index = loop_stack.top();
             loop_stack.pop();
             loop_map[loop_start_index] = ii;
             loop_map[ii] = loop_start_index;
         }
+    }
+    if (!loop_stack.empty()) {
+        throw std::runtime_error("Unmatched '['");
     }
     return loop_map;
 }
@@ -32,9 +43,8 @@ void BrainFK::interpret(string_view program,
 
     const bool &optimized = options.contains(Flag::Optimize);
 
-    std::array<uint8_t, 30000> tape;
+    std::array<uint8_t, 30000> tape{};
     size_t byte_index{};
-    string user_input;
 
     std::unordered_map<size_t, size_t> loop_map = build_loop_table(program);
 
@@ -43,12 +53,12 @@ void BrainFK::interpret(string_view program,
         switch (instruction) {
         case '>':
             byte_index++;
-            if (byte_index > tape.size()) {
+            if (byte_index >= tape.size()) {
                 throw std::out_of_range("Index above 30000");
             }
             break;
         case '<':
-            if (byte_index < 0) {
+            if (byte_index == 0) {
                 throw std::out_of_range("Index below 0");
             }
             byte_index--;
@@ -62,15 +72,13 @@ void BrainFK::interpret(string_view program,
         case '.':
             std::cout << tape[byte_index];
             break;
-        case ',':
-            if (user_input.empty()) {
-                std::getline(std::cin, user_input);
-                user_input.push_back('\n');
-            }
-            // Use user_input as a buffer for incoming chars
-            tape[byte_index] = user_input[0];
-            user_input.erase(0, 1);
+        case ',': {
+            // EOF stores 0 (same as the transpiled C), so `,[.,]` terminates
+            const int ch = std::cin.get();
+            tape[byte_index] =
+                ch == std::char_traits<char>::eof() ? 0 : static_cast<uint8_t>(ch);
             break;
+        }
         case '[':
             if (program.substr(ii, 3) == "[-]" && optimized) {
                 tape[byte_index] = 0;

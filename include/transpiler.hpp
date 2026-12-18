@@ -1,5 +1,10 @@
 #pragma once
 #include "flag.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
 #include <unordered_set>
 #include <variant>
 #include <vector>

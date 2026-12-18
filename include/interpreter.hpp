@@ -1,5 +1,6 @@
 #pragma once
 #include "flag.hpp"
+#include <string_view>
 #include <unordered_set>
 
 namespace BrainFK {
