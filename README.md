@@ -16,10 +16,10 @@ git clone https://github.com/charlesjchai/brainfk-engine
 cd brainfk-engine
 cmake -B build -S .
 cmake --build build
-./build/brainfkrun
+./build/bfkengine
 ```
 ### Executing brainfk-engine
-Usage: `brainfkrun <flags> <mode> file`
+Usage: `bfkengine <flags> <mode> file`
 ### Flags
 - `--version` prints the current version.
 - `--help` displays the help screen.

@@ -1,5 +1,6 @@
 #include "interpreter.hpp"
 #include "transpiler.hpp"
+#include <cstdio>
 #include <exception>
 #include <fstream>
 #include <iostream>
@@ -15,7 +16,7 @@ using namespace BrainFK;
 int main(int argc, char *argv[]) {
     constexpr std::string_view VERSION = "0.1.0";
     constexpr std::string_view HELP =
-        R"(Usage: brainfkrun [--version] [--optimize] [--output <FILE>] [--help]
+        R"(Usage: bfkengine [--version] [--optimize] [--output <FILE>] [--help]
 <MODE> FILE
 
 MODES:
@@ -153,9 +154,14 @@ FLAGS:
             break;
         }
         case Mode::Compile:
-            // TBA
-            std::cerr << "ERROR: compile mode is not implemented yet.\n";
-            return 1;
+            std::FILE *cc = popen("cc -x c -", "w");
+            if (!cc) {
+                std::perror("popen failed");
+                return 1;
+            }
+            std::fprintf(cc, "%s", transpile(program, flags).c_str());
+            pclose(cc);
+            break;
         }
     } catch (const std::exception &error) {
         std::cerr << "ERROR: " << error.what() << '\n';
